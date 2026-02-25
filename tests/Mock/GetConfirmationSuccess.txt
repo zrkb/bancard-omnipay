@@ -1,0 +1,4 @@
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"status":"success","confirmation":{"shop_process_id":12345,"response":"S","response_code":"00","response_description":"Transaccion aprobada","authorization_number":"654321","ticket_number":"112233","amount":"150000.00","security_information":{"card_country":"PY","card_brand":"visa","risk_index":0}},"messages":[]}

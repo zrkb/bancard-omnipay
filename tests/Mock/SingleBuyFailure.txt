@@ -1,0 +1,4 @@
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"status":"error","messages":[{"key":"InvalidOperationError","dsc":"Invalid operation","level":"error"}]}

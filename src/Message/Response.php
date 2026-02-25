@@ -1,0 +1,43 @@
+<?php
+
+namespace Omnipay\Bancard\Message;
+
+use Omnipay\Common\Message\AbstractResponse;
+
+class Response extends AbstractResponse
+{
+    public function isSuccessful(): bool
+    {
+        return isset($this->data['status']) && $this->data['status'] === 'success';
+    }
+
+    public function getMessage(): ?string
+    {
+        if (isset($this->data['messages'])) {
+            $messages = $this->data['messages'];
+            if (is_array($messages) && count($messages) > 0) {
+                $first = $messages[0];
+                if (is_array($first)) {
+                    return $first['dsc'] ?? $first['description'] ?? json_encode($first);
+                }
+                return (string) $first;
+            }
+        }
+
+        return null;
+    }
+
+    public function getCode(): ?string
+    {
+        if (isset($this->data['messages'][0]['key'])) {
+            return (string) $this->data['messages'][0]['key'];
+        }
+
+        return null;
+    }
+
+    public function getProcessId(): ?string
+    {
+        return $this->data['process_id'] ?? null;
+    }
+}
