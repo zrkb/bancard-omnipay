@@ -159,7 +159,7 @@ class PurchaseRequestTest extends TestCase
     }
 
     /**
-     * A preauthorization is flagged and completed in its own form.
+     * A preauthorization is flagged and completed in the payment form, not on the full-page payment page.
      */
     public function testPreauthorization(): void
     {
@@ -171,9 +171,12 @@ class PurchaseRequestTest extends TestCase
         $this->setMockHttpResponse('SingleBuySuccess.txt');
         $response = $this->request->send();
 
-        $this->assertStringContainsString('/checkout/preauthorization/new?process_id=', $response->getRedirectUrl());
+        $this->assertSame(
+            'https://vpos.infonet.com.py:8888/checkout/new?process_id=abc123def456',
+            $response->getRedirectUrl()
+        );
         $this->assertStringContainsString(
-            'Bancard.Preauthorization.createForm("bancard-checkout", "abc123def456", {});',
+            'Bancard.Checkout.createForm("bancard-checkout", "abc123def456", {});',
             $response->getRedirectResponse()->getContent()
         );
     }

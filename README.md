@@ -85,9 +85,8 @@ To mount the form in your own page instead:
 
 | Response | Form |
 |---|---|
-| Purchase | `Bancard.Checkout` |
+| Purchase or authorize | `Bancard.Checkout` |
 | Purchase with `zimplePhone` | `Bancard.Zimple` |
-| Authorize | `Bancard.Preauthorization` |
 | Create card | `Bancard.Cards` |
 | Charge that needs 3DS | `Bancard.Charge3DS` |
 
@@ -394,7 +393,8 @@ BANCARD_STAGING_PRIVATE_KEY=... \
 | Optional variable | Effect |
 |---|---|
 | `BANCARD_STAGING_USER_ID` | Lists that user's cards |
-| `BANCARD_STAGING_CARD_ID` | Charges that user's card, then rolls it back |
+| `BANCARD_STAGING_CARD_ID` | Charges that user's card, then rolls it back. Don't keep rerunning it if the charge is declined: Bancard blocks the card after 7 rejections |
+| `BANCARD_STAGING_ZIMPLE_PHONE` | Starts a payment for that Zimple wallet, which must exist on staging |
 | `BANCARD_STAGING_DELETE_CARD_ID` | Deletes that user's card for good |
 
 ## License

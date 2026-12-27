@@ -30,11 +30,7 @@ class PurchaseRequest extends AbstractPaymentRequest
      */
     public function getCheckoutForm(): CheckoutForm
     {
-        return match (true) {
-            $this->getZimplePhone() !== null => CheckoutForm::Zimple,
-            $this->getPreauthorization() => CheckoutForm::Preauthorization,
-            default => CheckoutForm::Payment,
-        };
+        return $this->getZimplePhone() !== null ? CheckoutForm::Zimple : CheckoutForm::Payment;
     }
 
     /**

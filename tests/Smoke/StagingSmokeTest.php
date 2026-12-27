@@ -2,7 +2,9 @@
 
 namespace Omnipay\Bancard\Tests\Smoke;
 
+use GuzzleHttp\Client;
 use Omnipay\Bancard\Gateway;
+use Omnipay\Common\Message\RedirectResponseInterface;
 use Omnipay\Common\Message\ResponseInterface;
 use PHPUnit\Framework\TestCase;
 
@@ -13,8 +15,9 @@ use PHPUnit\Framework\TestCase;
  *   BANCARD_STAGING_PUBLIC_KEY=... BANCARD_STAGING_PRIVATE_KEY=... vendor/bin/phpunit --testsuite smoke
  *
  * Optional variables: BANCARD_STAGING_USER_ID (list cards), BANCARD_STAGING_CARD_ID
- * (charge that user's card, then roll it back) and BANCARD_STAGING_DELETE_CARD_ID
- * (delete that user's card for good).
+ * (charge that user's card, then roll it back), BANCARD_STAGING_ZIMPLE_PHONE (start
+ * a payment for that wallet) and BANCARD_STAGING_DELETE_CARD_ID (delete that user's
+ * card for good).
  */
 class StagingSmokeTest extends TestCase
 {
@@ -38,37 +41,42 @@ class StagingSmokeTest extends TestCase
     }
 
     /**
-     * A card payment, a preauthorization and a Zimple payment each return a form.
+     * The customer can open the page of a card payment and of a preauthorization.
      *
      * @dataProvider paymentProvider
-     *
-     * @param array<string, mixed> $options
      */
-    public function testPaymentReturnsForm(string $method, array $options): void
+    public function testPaymentPageOpens(string $method): void
     {
-        $response = $this->gateway->{$method}($options + $this->payment())->send();
-
-        $this->assertTrue($response->isRedirect(), $this->describe($response));
+        $this->assertRedirectOpens($this->gateway->{$method}($this->payment())->send());
     }
 
     /**
-     * Gateway method and extra options.
+     * Gateway methods that start a payment.
      *
-     * @return array<string, array{string, array<string, mixed>}>
+     * @return array<string, array{string}>
      */
     public static function paymentProvider(): array
     {
         return [
-            'card' => ['purchase', []],
-            'preauthorization' => ['authorize', []],
-            'zimple' => ['purchase', ['zimplePhone' => '0981000000']],
+            'card' => ['purchase'],
+            'preauthorization' => ['authorize'],
         ];
     }
 
     /**
-     * A card registration returns a form.
+     * The customer can open the page of a Zimple payment.
      */
-    public function testCreateCardReturnsForm(): void
+    public function testZimplePageOpens(): void
+    {
+        $phone = $this->requireEnv('BANCARD_STAGING_ZIMPLE_PHONE');
+
+        $this->assertRedirectOpens($this->gateway->purchase(['zimplePhone' => $phone] + $this->payment())->send());
+    }
+
+    /**
+     * The customer can open the card registration form.
+     */
+    public function testCreateCardPageOpens(): void
     {
         $response = $this->gateway->createCard([
             'cardId' => $this->uniqueId(),
@@ -78,7 +86,7 @@ class StagingSmokeTest extends TestCase
             'returnUrl' => self::RETURN_URL,
         ])->send();
 
-        $this->assertTrue($response->isRedirect(), $this->describe($response));
+        $this->assertRedirectOpens($response);
     }
 
     /**
@@ -155,6 +163,18 @@ class StagingSmokeTest extends TestCase
     private function uniqueId(): string
     {
         return '1' . substr((string) (int) (microtime(true) * 1000), -11) . random_int(100, 999);
+    }
+
+    /**
+     * Assert that a response redirects to a page Bancard serves for its process ID.
+     */
+    private function assertRedirectOpens(RedirectResponseInterface $response): void
+    {
+        $this->assertTrue($response->isRedirect(), $this->describe($response));
+
+        $page = (new Client(['http_errors' => false, 'timeout' => 30]))->get($response->getRedirectUrl());
+
+        $this->assertSame(200, $page->getStatusCode(), 'Bancard does not serve ' . strtok($response->getRedirectUrl(), '?'));
     }
 
     /**

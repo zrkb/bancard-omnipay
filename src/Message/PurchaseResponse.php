@@ -16,7 +16,7 @@ class PurchaseResponse extends Response implements RedirectResponseInterface
         getRedirectResponse as private getFormResponse;
     }
 
-    /** Page for full-page card payments. The other forms have no such page. */
+    /** Page for full-page card payments. */
     private const PAYMENT_PAGE = '/payment/single_buy';
 
     /**
@@ -59,9 +59,11 @@ class PurchaseResponse extends Response implements RedirectResponseInterface
 
     /**
      * Check whether the payment can be completed on the full-page payment page.
+     *
+     * Preauthorizations use the form, which hides the payment methods that cannot reserve funds.
      */
     private function hasPaymentPage(): bool
     {
-        return $this->getCheckoutForm() === CheckoutForm::Payment;
+        return $this->getCheckoutForm() === CheckoutForm::Payment && ! $this->getRequest()->getPreauthorization();
     }
 }
