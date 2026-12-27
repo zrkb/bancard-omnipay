@@ -45,7 +45,7 @@ class CompletePurchaseRequestTest extends TestCase
 
         $this->assertInstanceOf(FetchTransactionResponse::class, $response);
         $this->assertTrue($response->isSuccessful());
-        $this->assertSame('S', $response->getTransactionReference());
+        $this->assertSame('112233', $response->getTransactionReference());
         $this->assertSame('12345', $response->getTransactionId());
         $this->assertSame('654321', $response->getAuthorizationNumber());
         $this->assertSame('112233', $response->getTicketNumber());
@@ -65,6 +65,42 @@ class CompletePurchaseRequestTest extends TestCase
         $this->assertFalse($response->isSuccessful());
         $this->assertSame('12', $response->getResponseCode());
         $this->assertSame('Transaccion invalida', $response->getMessage());
+    }
+
+    /**
+     * Payment details are requested with extraResponseAttributes and read from the confirmation.
+     */
+    public function testPaymentDetails(): void
+    {
+        $this->assertArrayNotHasKey('extra_response_attributes', $this->request->getData()['operation']);
+
+        $this->request->setExtraResponseAttributes(['confirmation.extra_attributes']);
+        $this->assertSame(
+            ['confirmation.extra_attributes'],
+            $this->request->getData()['operation']['extra_response_attributes']
+        );
+
+        $this->setMockHttpResponse('GetConfirmationDetails.txt');
+        $response = $this->request->send();
+
+        $this->assertSame('credit', $response->getPaymentCardType());
+        $this->assertSame('MC', $response->getPaymentCardBrand());
+        $this->assertSame('541863******0014', $response->getPaymentMaskedCardNumber());
+        $this->assertSame('VPOS-FORM', $response->getPaymentOrigin());
+        $this->assertSame('2119288713', $response->getTicketNumber());
+        $this->assertSame('PYG', $response->getCurrency());
+    }
+
+    /**
+     * Payment details are null when Bancard did not send them.
+     */
+    public function testMissingPaymentDetails(): void
+    {
+        $this->setMockHttpResponse('GetConfirmationSuccess.txt');
+        $response = $this->request->send();
+
+        $this->assertNull($response->getPaymentCardType());
+        $this->assertNull($response->getPaymentMaskedCardNumber());
     }
 
     /**

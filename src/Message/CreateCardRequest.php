@@ -62,23 +62,36 @@ class CreateCardRequest extends AbstractRequest
         $this->validateInteger('cardId', 19);
         $this->validateInteger('userId', 19);
 
+        $operation = [
+            'token' => $this->generateToken(),
+            'card_id' => (int) $this->getCardId(),
+            'user_id' => $this->getUserId(),
+            'user_cell_phone' => $this->getUserCellPhone(),
+            'user_mail' => $this->getUserMail(),
+            'return_url' => $this->getReturnUrl() ?? '',
+        ];
+
+        if ($this->getBilling() !== null) {
+            $operation['billing'] = $this->getBilling();
+        }
+
         return [
             'public_key' => $this->getPublicKey(),
-            'operation' => [
-                'token' => $this->generateToken(),
-                'card_id' => (int) $this->getCardId(),
-                'user_id' => $this->getUserId(),
-                'user_cell_phone' => $this->getUserCellPhone(),
-                'user_mail' => $this->getUserMail(),
-                'return_url' => $this->getReturnUrl() ?? '',
-            ],
+            'operation' => $operation,
         ];
     }
 
-    public function sendData($data): PurchaseResponse
+    /**
+     * Send the request and wrap the card form to complete.
+     *
+     * @param array<string, mixed> $data Request body
+     *
+     * @throws \Omnipay\Common\Exception\InvalidResponseException
+     */
+    public function sendData($data): CreateCardResponse
     {
         $responseData = $this->sendRequest('POST', $this->getEndpoint(), $data);
 
-        return new PurchaseResponse($this, $responseData);
+        return new CreateCardResponse($this, $responseData);
     }
 }

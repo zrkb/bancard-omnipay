@@ -2,10 +2,12 @@
 
 namespace Omnipay\Bancard\Tests\Message;
 
+use Omnipay\Bancard\CheckoutForm;
 use Omnipay\Bancard\Message\CreateCardRequest;
-use Omnipay\Bancard\Message\PurchaseResponse;
+use Omnipay\Bancard\Message\CreateCardResponse;
 use Omnipay\Bancard\Tests\TestCase;
 use Omnipay\Common\Exception\InvalidRequestException;
+use Omnipay\Common\Exception\RuntimeException;
 
 class CreateCardRequestTest extends TestCase
 {
@@ -82,10 +84,80 @@ class CreateCardRequestTest extends TestCase
         $this->setMockHttpResponse('CardsNewSuccess.txt');
         $response = $this->request->send();
 
-        $this->assertInstanceOf(PurchaseResponse::class, $response);
+        $this->assertInstanceOf(CreateCardResponse::class, $response);
         $this->assertFalse($response->isSuccessful());
         $this->assertTrue($response->isRedirect());
         $this->assertSame('card_proc_001', $response->getProcessId());
+    }
+
+    /**
+     * The customer is sent to Bancard's card form, not to its payment page.
+     */
+    public function testRedirectsToCardForm(): void
+    {
+        $this->setMockHttpResponse('CardsNewSuccess.txt');
+        $response = $this->request->send();
+
+        $this->assertSame(CheckoutForm::Card, $response->getCheckoutForm());
+        $this->assertSame(
+            'https://vpos.infonet.com.py:8888/checkout/register_card/new?process_id=card_proc_001',
+            $response->getRedirectUrl()
+        );
+
+        $page = $response->getRedirectResponse();
+        $this->assertSame(200, $page->getStatusCode());
+        $this->assertStringContainsString(
+            '<script src="https://vpos.infonet.com.py:8888/checkout/javascript/dist/bancard-checkout-4.0.0.js"></script>',
+            $page->getContent()
+        );
+        $this->assertStringContainsString(
+            '<script>Bancard.Cards.createForm("bancard-checkout", "card_proc_001", {});</script>',
+            $page->getContent()
+        );
+    }
+
+    /**
+     * A process ID cannot inject markup or script into the form page.
+     */
+    public function testProcessIdIsEscapedInFormPage(): void
+    {
+        $response = new CreateCardResponse($this->request, [
+            'status' => 'success',
+            'process_id' => '"</script><script>alert(1)//',
+        ]);
+
+        $page = $response->getRedirectResponse()->getContent();
+
+        $this->assertStringNotContainsString('</script><script>alert', $page);
+        $this->assertStringContainsString('"\u0022\u003C\/script\u003E\u003Cscript\u003Ealert(1)\/\/"', $page);
+        $this->assertStringEndsWith('process_id=%22%3C%2Fscript%3E%3Cscript%3Ealert%281%29%2F%2F', $response->getRedirectUrl());
+    }
+
+    /**
+     * A failed registration has no form.
+     */
+    public function testSendFailure(): void
+    {
+        $this->setMockHttpResponse('SingleBuyFailure.txt');
+        $response = $this->request->send();
+
+        $this->assertFalse($response->isRedirect());
+        $this->assertNull($response->getRedirectUrl());
+
+        $this->expectException(RuntimeException::class);
+        $response->getRedirectResponse();
+    }
+
+    /**
+     * Electronic invoice data is sent as given, and only when set.
+     */
+    public function testBilling(): void
+    {
+        $this->assertArrayNotHasKey('billing', $this->request->getData()['operation']);
+
+        $this->request->setBilling(['client_ruc' => '123456-7']);
+
+        $this->assertSame(['client_ruc' => '123456-7'], $this->request->getData()['operation']['billing']);
     }
 
     public function testEndpoint(): void

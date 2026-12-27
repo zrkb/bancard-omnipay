@@ -2,14 +2,15 @@
 
 namespace Omnipay\Bancard\Message;
 
+use Omnipay\Bancard\Vpos;
 use Omnipay\Common\Exception\InvalidRequestException;
 use Omnipay\Common\Exception\InvalidResponseException;
 use Omnipay\Common\Message\AbstractRequest as BaseAbstractRequest;
 
 abstract class AbstractRequest extends BaseAbstractRequest
 {
-    protected string $liveEndpoint = 'https://vpos.infonet.com.py';
-    protected string $testEndpoint = 'https://vpos.infonet.com.py:8888';
+    protected string $liveEndpoint = Vpos::LIVE_URL;
+    protected string $testEndpoint = Vpos::TEST_URL;
 
     public function getPublicKey(): ?string
     {
@@ -69,6 +70,46 @@ abstract class AbstractRequest extends BaseAbstractRequest
     public function setAliasToken(string $value): self
     {
         return $this->setParameter('aliasToken', $value);
+    }
+
+    /**
+     * Get the electronic invoice data.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function getBilling(): ?array
+    {
+        return $this->getParameter('billing');
+    }
+
+    /**
+     * Set the electronic invoice data, sent to Bancard as is.
+     *
+     * @param array<string, mixed> $value The "billing" object of Bancard's spec
+     */
+    public function setBilling(array $value): self
+    {
+        return $this->setParameter('billing', $value);
+    }
+
+    /**
+     * Get the optional response fields to request.
+     *
+     * @return list<string>|null
+     */
+    public function getExtraResponseAttributes(): ?array
+    {
+        return $this->getParameter('extraResponseAttributes');
+    }
+
+    /**
+     * Set the optional response fields to request (e.g. "confirmation.extra_attributes").
+     *
+     * @param list<string> $value
+     */
+    public function setExtraResponseAttributes(array $value): self
+    {
+        return $this->setParameter('extraResponseAttributes', $value);
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace Omnipay\Bancard\Tests\Message;
 
+use Omnipay\Bancard\CheckoutForm;
 use Omnipay\Bancard\Message\PurchaseRequest;
 use Omnipay\Bancard\Message\PurchaseResponse;
 use Omnipay\Bancard\Tests\TestCase;
@@ -113,6 +114,138 @@ class PurchaseRequestTest extends TestCase
         $this->assertSame('abc123def456', $response->getProcessId());
         $this->assertStringContainsString('process_id=abc123def456', $response->getRedirectUrl());
         $this->assertSame('GET', $response->getRedirectMethod());
+    }
+
+    /**
+     * Card payments are redirected to the full-page payment page of each environment.
+     *
+     * @dataProvider paymentPageProvider
+     */
+    public function testRedirectsToPaymentPage(bool $testMode, string $url): void
+    {
+        $this->request->setTestMode($testMode);
+        $this->setMockHttpResponse('SingleBuySuccess.txt');
+        $response = $this->request->send();
+
+        $this->assertSame(CheckoutForm::Payment, $response->getCheckoutForm());
+        $this->assertSame($url, $response->getRedirectUrl());
+        $this->assertSame(302, $response->getRedirectResponse()->getStatusCode());
+        $this->assertSame($url, $response->getRedirectResponse()->headers->get('Location'));
+    }
+
+    /**
+     * Test mode and payment page URL.
+     *
+     * @return array<string, array{bool, string}>
+     */
+    public static function paymentPageProvider(): array
+    {
+        return [
+            'staging' => [true, 'https://vpos.infonet.com.py:8888/payment/single_buy?process_id=abc123def456'],
+            'production' => [false, 'https://vpos.infonet.com.py/payment/single_buy?process_id=abc123def456'],
+        ];
+    }
+
+    /**
+     * A preauthorization is flagged and completed in its own form.
+     */
+    public function testPreauthorization(): void
+    {
+        $this->assertArrayNotHasKey('preauthorization', $this->request->getData()['operation']);
+
+        $this->request->setPreauthorization(true);
+        $this->assertSame('S', $this->request->getData()['operation']['preauthorization']);
+
+        $this->setMockHttpResponse('SingleBuySuccess.txt');
+        $response = $this->request->send();
+
+        $this->assertStringContainsString('/checkout/preauthorization/new?process_id=', $response->getRedirectUrl());
+        $this->assertStringContainsString(
+            'Bancard.Preauthorization.createForm("bancard-checkout", "abc123def456", {});',
+            $response->getRedirectResponse()->getContent()
+        );
+    }
+
+    /**
+     * A Zimple payment sends the wallet's phone number and is completed in its own form.
+     */
+    public function testZimple(): void
+    {
+        $this->assertArrayNotHasKey('zimple', $this->request->getData()['operation']);
+
+        $this->request->setZimplePhone('0981123456');
+
+        $operation = $this->request->getData()['operation'];
+        $this->assertSame('S', $operation['zimple']);
+        $this->assertSame('0981123456', $operation['additional_data']);
+        $this->assertSame('Test payment', $operation['description']);
+
+        $this->setMockHttpResponse('SingleBuySuccess.txt');
+        $response = $this->request->send();
+
+        $this->assertStringContainsString('/checkout/zimple/new?process_id=', $response->getRedirectUrl());
+        $this->assertStringContainsString('Bancard.Zimple.createForm(', $response->getRedirectResponse()->getContent());
+    }
+
+    /**
+     * An empty Zimple phone is rejected instead of starting a card payment.
+     */
+    public function testZimplePhoneCannotBeEmpty(): void
+    {
+        $this->request->setZimplePhone('');
+
+        $this->expectException(InvalidRequestException::class);
+        $this->expectExceptionMessage('The zimplePhone parameter is required');
+
+        $this->request->getData();
+    }
+
+    /**
+     * Optional parameters are sent in Bancard's format.
+     */
+    public function testOptionalOperationFields(): void
+    {
+        $this->request->setIvaAmount('13636');
+        $this->request->setAdditionalData('promotion');
+        $this->request->setBilling(['client_ruc' => '123456-7']);
+        $this->request->setExtraResponseAttributes(['payment_card_type']);
+
+        $operation = $this->request->getData()['operation'];
+
+        $this->assertSame('13636.00', $operation['iva_amount']);
+        $this->assertSame('promotion', $operation['additional_data']);
+        $this->assertSame(['client_ruc' => '123456-7'], $operation['billing']);
+        $this->assertSame(['payment_card_type'], $operation['extra_response_attributes']);
+    }
+
+    /**
+     * IVA amounts Bancard cannot represent are rejected.
+     *
+     * @dataProvider invalidIvaAmountProvider
+     */
+    public function testInvalidIvaAmount(string $ivaAmount): void
+    {
+        $this->request->setIvaAmount($ivaAmount);
+
+        $this->expectException(InvalidRequestException::class);
+
+        $this->request->getData();
+    }
+
+    /**
+     * Invalid IVA amounts.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function invalidIvaAmountProvider(): array
+    {
+        return [
+            'empty' => [''],
+            'text' => ['abc'],
+            'negative' => ['-1'],
+            'three decimals' => ['1.005'],
+            'thousands separator' => ['1,000'],
+        ];
     }
 
     public function testSendSuccessRedirectUrlTestMode(): void

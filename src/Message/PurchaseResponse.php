@@ -2,48 +2,66 @@
 
 namespace Omnipay\Bancard\Message;
 
+use Omnipay\Bancard\CheckoutForm;
 use Omnipay\Common\Message\RedirectResponseInterface;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
+/**
+ * Payment the customer completes on Bancard's payment page or in one of its forms.
+ */
 class PurchaseResponse extends Response implements RedirectResponseInterface
 {
-    protected string $liveRedirectUrl = 'https://vpos.infonet.com.py/payment/single_buy';
-    protected string $testRedirectUrl = 'https://vpos.infonet.com.py:8888/payment/single_buy';
+    use RedirectsToCheckoutForm {
+        getRedirectUrl as private getFormUrl;
+        getRedirectResponse as private getFormResponse;
+    }
 
+    /** Page for full-page card payments. The other forms have no such page. */
+    private const PAYMENT_PAGE = '/payment/single_buy';
+
+    /**
+     * Never successful by itself: the customer still has to pay.
+     */
     public function isSuccessful(): bool
     {
-        // A purchase response is never "successful" in the final sense.
-        // It requires a redirect to Bancard's payment page.
         return false;
     }
 
-    public function isRedirect(): bool
+    /**
+     * Get the form that completes this response.
+     */
+    public function getCheckoutForm(): CheckoutForm
     {
-        return isset($this->data['status']) && $this->data['status'] === 'success'
-            && $this->getProcessId() !== null;
+        return $this->getRequest()->getCheckoutForm();
     }
 
+    /**
+     * Get the URL of the payment page, or of the form for Zimple and preauthorizations.
+     */
     public function getRedirectUrl(): ?string
     {
-        if (! $this->isRedirect()) {
-            return null;
+        if (! $this->isRedirect() || ! $this->hasPaymentPage()) {
+            return $this->getFormUrl();
         }
 
-        $baseUrl = $this->getRequest()->getTestMode()
-            ? $this->testRedirectUrl
-            : $this->liveRedirectUrl;
-
-        return $baseUrl . '?process_id=' . $this->getProcessId();
+        return $this->getVposUrl() . self::PAYMENT_PAGE . '?process_id=' . rawurlencode($this->getProcessId());
     }
 
-    public function getRedirectMethod(): string
+    /**
+     * Get a redirect to the payment page, or a page that mounts the form for Zimple and preauthorizations.
+     *
+     * @throws \Omnipay\Common\Exception\RuntimeException When there is nothing to pay
+     */
+    public function getRedirectResponse(): HttpResponse
     {
-        return 'GET';
+        return $this->hasPaymentPage() ? parent::getRedirectResponse() : $this->getFormResponse();
     }
 
-    public function getRedirectData(): array
+    /**
+     * Check whether the payment can be completed on the full-page payment page.
+     */
+    private function hasPaymentPage(): bool
     {
-        return [
-            'process_id' => $this->getProcessId(),
-        ];
+        return $this->getCheckoutForm() === CheckoutForm::Payment;
     }
 }

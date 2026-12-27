@@ -6,9 +6,20 @@ use Omnipay\Common\Message\AbstractResponse;
 
 class Response extends AbstractResponse
 {
+    /**
+     * Check whether the operation succeeded.
+     */
     public function isSuccessful(): bool
     {
-        return isset($this->data['status']) && $this->data['status'] === 'success';
+        return $this->hasSuccessStatus();
+    }
+
+    /**
+     * Check whether Bancard processed the request, which for payments does not mean it was approved.
+     */
+    protected function hasSuccessStatus(): bool
+    {
+        return ($this->data['status'] ?? null) === 'success';
     }
 
     public function getMessage(): ?string

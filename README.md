@@ -9,8 +9,10 @@
 ## Installation
 
 ```bash
-composer require zrkb/omnipay-bancard
+composer require league/omnipay zrkb/omnipay-bancard
 ```
+
+`league/omnipay` installs an HTTP client. If your project already has a PSR-18 client, such as Guzzle 7, `zrkb/omnipay-bancard` is enough.
 
 ## Configuration
 
@@ -47,48 +49,131 @@ $response = $gateway->purchase([
 ])->send();
 
 if ($response->isRedirect()) {
-    // Option 1: Full-page redirect
+    // Option 1: Send the customer to Bancard
     $response->redirect();
 
-    // Option 2: Get the process_id for Bancard's JavaScript checkout
+    // Option 2: Mount the form in your own page (see "Forms in Your Own Page")
     $processId = $response->getProcessId();
-    $redirectUrl = $response->getRedirectUrl();
-    $redirectData = $response->getRedirectData(); // ['process_id' => '...']
 }
+```
+
+Optional parameters, also accepted by charges and preauthorizations:
+
+| Parameter | Description |
+|---|---|
+| `ivaAmount` | IVA amount, for commerces under the digital services law |
+| `additionalData` | Bancard's `additional_data`; the description is sent when it is not set |
+| `billing` | Electronic invoice data, sent as is (see [Electronic Invoicing](#electronic-invoicing)) |
+
+### Forms in Your Own Page
+
+Every response with `isRedirect()` is completed in a Bancard form. `redirect()` handles all of them. For card registrations, 3DS, preauthorizations and Zimple it renders a page that mounts the form, because Bancard's script is what returns the customer to `returnUrl`. Don't send the customer to `getRedirectUrl()` yourself in those cases.
+
+To mount the form in your own page instead:
+
+```php
+<div id="bancard-checkout"></div>
+<script src="<?= $response->getCheckoutScriptUrl() ?>"></script>
+<script>
+    Bancard.<?= $response->getCheckoutForm()->value ?>.createForm(
+        'bancard-checkout',
+        <?= json_encode($response->getProcessId(), JSON_HEX_TAG) ?>,
+        {}
+    );
+</script>
+```
+
+| Response | Form |
+|---|---|
+| Purchase | `Bancard.Checkout` |
+| Purchase with `zimplePhone` | `Bancard.Zimple` |
+| Authorize | `Bancard.Preauthorization` |
+| Create card | `Bancard.Cards` |
+| Charge that needs 3DS | `Bancard.Charge3DS` |
+
+`$gateway->getCheckoutScriptUrl()` returns the script's URL without a response.
+
+### Purchase with Zimple
+
+Pass the phone number of the customer's Zimple wallet:
+
+```php
+$response = $gateway->purchase([
+    'amount' => '150000.00',
+    'currency' => 'PYG',
+    'transactionId' => '12346',
+    'description' => 'Order #12346',
+    'returnUrl' => 'https://example.com/payment/return',
+    'zimplePhone' => '0981123456',
+])->send();
 ```
 
 ### Purchase with Stored Card (Charge)
 
-Charges a previously registered card using its alias token. This is a server-to-server call with no redirect.
+Charges a card registered with [`createCard()`](#create-card):
 
 ```php
 $response = $gateway->purchase([
     'amount' => '50000.00',
     'currency' => 'PYG',
     'transactionId' => '99001',
-    'aliasToken' => 'the_alias_token',
-    'description' => 'Recurring charge',
+    'userId' => '1001',
+    'cardId' => '1',
+    'description' => 'Monthly plan',
+    'returnUrl' => 'https://example.com/payment/return', // Where 3DS returns the customer
 ])->send();
 
 if ($response->isSuccessful()) {
+    $reference = $response->getTransactionReference(); // Ticket number
     $authNumber = $response->getAuthorizationNumber();
-    $ticketNumber = $response->getTicketNumber();
+} elseif ($response->isRedirect()) {
+    $response->redirect(); // The card needs 3DS authentication
+} else {
+    echo $response->getMessage(); // Why the charge was not approved
 }
 ```
 
-You can also use the standard Omnipay `cardReference` parameter — it maps to `aliasToken` automatically:
+- `description` is required: Bancard rejects charges without it.
+- `numberOfPayments` sets the installments. It defaults to `1`, the only value debit cards accept.
+- This sends two requests: one for a fresh alias token, one for the charge. If the user has no such card, nothing is charged and `getCode()` is `CardNotFoundError`.
+- Bancard blocks a card at your commerce for 30 days after 7 rejected payments in 24 hours. Don't retry rejected charges automatically.
+
+If you already have an alias token from [`listCards()`](#list-cards), pass it as `aliasToken` (or `cardReference`) instead of `userId` and `cardId`. Alias tokens are single-use and expire within minutes, so don't store them.
+
+### Accept Notification (Confirmation Callback)
+
+Bancard POSTs the result of each payment to the confirmation URL set in its commerce portal:
 
 ```php
-$response = $gateway->purchase([
-    'amount' => '50000.00',
-    'currency' => 'PYG',
-    'transactionId' => '99001',
-    'cardReference' => 'the_alias_token',
-    'description' => 'Recurring charge',
-])->send();
+use Omnipay\Bancard\Message\Notification;
+use Omnipay\Common\Exception\InvalidResponseException;
+use Omnipay\Common\Message\NotificationInterface;
+
+$notification = $gateway->acceptNotification();
+
+try {
+    $status = $notification->getTransactionStatus();
+} catch (InvalidResponseException $e) {
+    http_response_code(400); // Forged or malformed
+    exit;
+}
+
+$transactionId = $notification->getTransactionId();
+$amount = $notification->getAmount(); // Check it against your order
+
+if ($status === NotificationInterface::STATUS_COMPLETED) {
+    $reference = $notification->getTransactionReference();
+} else {
+    $reason = $notification->getMessage();
+}
+
+header('Content-Type: application/json');
+echo json_encode(Notification::ACKNOWLEDGEMENT); // {"status":"success"}
 ```
 
-`description` is required: Bancard rejects charges without it.
+Every getter verifies Bancard's token first, so forged data is never returned. Answer with HTTP 200 within 30 seconds.
+
+The token covers the transaction ID, amount and currency, but not the result. To be sure of an approval, confirm it with [`fetchTransaction()`](#fetch-transaction).
 
 ### Complete Purchase (Confirmation)
 
@@ -127,6 +212,22 @@ if ($response->isSuccessful()) {
 }
 ```
 
+Request the payment details to know how the customer paid:
+
+```php
+$response = $gateway->fetchTransaction([
+    'transactionId' => '12345',
+    'extraResponseAttributes' => ['confirmation.extra_attributes'],
+])->send();
+
+$response->getPaymentCardType();         // "credit", "debit" or "account_debit"
+$response->getPaymentCardBrand();        // "MC"
+$response->getPaymentMaskedCardNumber(); // "541863******0014"
+$response->getPaymentOrigin();           // "VPOS-FORM"
+```
+
+While the customer has not paid, `isSuccessful()` is `false` and `getCode()` is `PaymentNotFoundError`.
+
 ### Void (Rollback)
 
 Rolls back a completed transaction:
@@ -143,7 +244,7 @@ if ($response->isSuccessful()) {
 
 ### Create Card
 
-Registers a new card via Bancard's redirect flow. The customer is redirected to enter their card details.
+Registers a card the customer enters in Bancard's card form. Store the `cardId` and `userId` you choose; they identify the card for later charges. A user can have up to 5 cards.
 
 ```php
 $response = $gateway->createCard([
@@ -155,19 +256,36 @@ $response = $gateway->createCard([
 ])->send();
 
 if ($response->isRedirect()) {
-    $processId = $response->getProcessId();
     $response->redirect();
 }
 ```
 
-### Delete Card
+Bancard then returns the customer to `returnUrl` with `?status=add_new_card_success`, or `?status=add_new_card_fail&description=...`. Customers can change that URL, so check the result with `listCards()`.
 
-Removes a registered card:
+### List Cards
 
 ```php
+$response = $gateway->listCards([
+    'userId' => '1001',
+])->send();
+
+foreach ($response->getCards() as $card) {
+    echo $card['card_masked_number']; // Also card_id, alias_token, card_brand, card_type, expiration_date
+}
+
+$card = $response->findCard('1'); // By card ID, or null
+```
+
+### Delete Card
+
+Removes a registered card. It needs a fresh alias token:
+
+```php
+$card = $gateway->listCards(['userId' => '1001'])->send()->findCard('1');
+
 $response = $gateway->deleteCard([
     'userId' => '1001',
-    'aliasToken' => 'the_alias_token',
+    'aliasToken' => $card['alias_token'],
 ])->send();
 
 if ($response->isSuccessful()) {
@@ -175,18 +293,53 @@ if ($response->isSuccessful()) {
 }
 ```
 
+### Authorize (Preauthorization)
+
+Reserves the funds without taking them. It accepts the same parameters as `purchase()`, stored cards included:
+
+```php
+$response = $gateway->authorize([
+    'amount' => '150000.00',
+    'currency' => 'PYG',
+    'transactionId' => '12347',
+    'description' => 'Booking #12347',
+    'returnUrl' => 'https://example.com/payment/return',
+])->send();
+
+if ($response->isRedirect()) {
+    $response->redirect();
+}
+```
+
 ### Complete Authorize (Preauthorization Confirm)
 
-Confirms a preauthorized transaction:
+Takes the funds of a preauthorized transaction. Call it when you want to charge the customer, not when they return from the form:
 
 ```php
 $response = $gateway->completeAuthorize([
-    'transactionId' => '12345',
+    'transactionId' => '12347',
 ])->send();
 
 if ($response->isSuccessful()) {
-    // Preauthorization confirmed
+    // Funds taken
 }
+```
+
+### Electronic Invoicing
+
+Pass Bancard's `billing` object to `purchase()`, `authorize()` or `createCard()`. It is sent as is; see the vPOS specification for its fields. The notification then has the invoice:
+
+```php
+$notification->getInvoiceNumber(); // "001-001-0002563"
+$notification->getCdc();           // Control code
+```
+
+Look up a client by RUC, or cancel an invoice:
+
+```php
+$client = $gateway->fetchBillingClient(['clientRuc' => '123456-7'])->send()->getClient();
+
+$response = $gateway->cancelBilling(['transactionId' => '12345'])->send();
 ```
 
 ## API Reference
@@ -197,12 +350,18 @@ if ($response->isSuccessful()) {
 |---|---|---|
 | `purchase()` | Single Buy | `POST /vpos/api/0.3/single_buy` |
 | `purchase()` + `aliasToken` | Charge | `POST /vpos/api/0.3/charge` |
+| `purchase()` + `userId` and `cardId` | Users Cards, then Charge | `POST /vpos/api/0.3/users/{user_id}/cards`, `POST /vpos/api/0.3/charge` |
+| `authorize()` | Same as `purchase()`, with `preauthorization` | Same as `purchase()` |
+| `acceptNotification()` | Confirmation callback | Bancard POSTs to your confirmation URL |
 | `completePurchase()` | Get Confirmation | `POST /vpos/api/0.3/single_buy/confirmations` |
 | `fetchTransaction()` | Get Confirmation | `POST /vpos/api/0.3/single_buy/confirmations` |
 | `void()` | Rollback | `POST /vpos/api/0.3/single_buy/rollback` |
 | `createCard()` | Cards New | `POST /vpos/api/0.3/cards/new` |
+| `listCards()` | Users Cards | `POST /vpos/api/0.3/users/{user_id}/cards` |
 | `deleteCard()` | Delete Card | `DELETE /vpos/api/0.3/users/{user_id}/cards` |
 | `completeAuthorize()` | Preauthorization Confirm | `POST /vpos/api/0.3/preauthorizations/confirm` |
+| `fetchBillingClient()` | Billing Client Info | `POST /vpos/api/0.3/billing/client_info` |
+| `cancelBilling()` | Billing Cancel | `POST /vpos/api/0.3/billing/cancel` |
 
 ### Errors
 
@@ -223,6 +382,20 @@ Each request includes an MD5 token for authentication. Tokens are generated auto
 composer install
 ./vendor/bin/phpunit
 ```
+
+The smoke suite sends real requests to Bancard staging. It is skipped without credentials:
+
+```bash
+BANCARD_STAGING_PUBLIC_KEY=... \
+BANCARD_STAGING_PRIVATE_KEY=... \
+./vendor/bin/phpunit --testsuite smoke
+```
+
+| Optional variable | Effect |
+|---|---|
+| `BANCARD_STAGING_USER_ID` | Lists that user's cards |
+| `BANCARD_STAGING_CARD_ID` | Charges that user's card, then rolls it back |
+| `BANCARD_STAGING_DELETE_CARD_ID` | Deletes that user's card for good |
 
 ## License
 

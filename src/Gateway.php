@@ -2,15 +2,21 @@
 
 namespace Omnipay\Bancard;
 
+use Omnipay\Bancard\Message\CancelBillingRequest;
+use Omnipay\Bancard\Message\ChargeCardRequest;
 use Omnipay\Bancard\Message\ChargeRequest;
 use Omnipay\Bancard\Message\CompleteAuthorizeRequest;
 use Omnipay\Bancard\Message\CompletePurchaseRequest;
 use Omnipay\Bancard\Message\CreateCardRequest;
 use Omnipay\Bancard\Message\DeleteCardRequest;
+use Omnipay\Bancard\Message\FetchBillingClientRequest;
 use Omnipay\Bancard\Message\FetchTransactionRequest;
+use Omnipay\Bancard\Message\ListCardsRequest;
+use Omnipay\Bancard\Message\Notification;
 use Omnipay\Bancard\Message\PurchaseRequest;
 use Omnipay\Bancard\Message\VoidRequest;
 use Omnipay\Common\AbstractGateway;
+use Omnipay\Common\Message\NotificationInterface;
 
 class Gateway extends AbstractGateway
 {
@@ -49,6 +55,22 @@ class Gateway extends AbstractGateway
         return $this->setParameter('privateKey', $value);
     }
 
+    /**
+     * Get the URL of bancard-checkout.js, to mount Bancard's forms in your own page.
+     */
+    public function getCheckoutScriptUrl(): string
+    {
+        return Vpos::checkoutScriptUrl((bool) $this->getTestMode());
+    }
+
+    /**
+     * Take a payment.
+     *
+     * With an aliasToken (or cardReference), or a userId and cardId, charges
+     * that stored card. Otherwise the customer pays in a Bancard form.
+     *
+     * @param array<string, mixed> $options
+     */
     public function purchase(array $options = []): \Omnipay\Common\Message\RequestInterface
     {
         if (! empty($options['aliasToken']) || ! empty($options['cardReference'])) {
@@ -59,7 +81,68 @@ class Gateway extends AbstractGateway
             return $this->createRequest(ChargeRequest::class, $options);
         }
 
+        if (! empty($options['cardId'])) {
+            return $this->createRequest(ChargeCardRequest::class, $options);
+        }
+
         return $this->createRequest(PurchaseRequest::class, $options);
+    }
+
+    /**
+     * Reserve funds without taking them. Accepts the same options as purchase().
+     *
+     * Take the funds with completeAuthorize(), or cancel with void().
+     *
+     * @param array<string, mixed> $options
+     */
+    public function authorize(array $options = []): \Omnipay\Common\Message\RequestInterface
+    {
+        return $this->purchase(['preauthorization' => true] + $options);
+    }
+
+    /**
+     * Read the payment confirmation Bancard POSTs to the confirmation URL.
+     *
+     * Its getters throw InvalidResponseException when it was not signed with the private key.
+     *
+     * @param array<string, mixed> $options
+     */
+    public function acceptNotification(array $options = []): NotificationInterface
+    {
+        return new Notification(
+            $this->httpRequest,
+            (string) ($options['privateKey'] ?? $this->getPrivateKey())
+        );
+    }
+
+    /**
+     * List the cards a user has registered.
+     *
+     * @param array<string, mixed> $options
+     */
+    public function listCards(array $options = []): \Omnipay\Common\Message\RequestInterface
+    {
+        return $this->createRequest(ListCardsRequest::class, $options);
+    }
+
+    /**
+     * Look up the electronic invoice data registered for a RUC.
+     *
+     * @param array<string, mixed> $options
+     */
+    public function fetchBillingClient(array $options = []): \Omnipay\Common\Message\RequestInterface
+    {
+        return $this->createRequest(FetchBillingClientRequest::class, $options);
+    }
+
+    /**
+     * Cancel a transaction's electronic invoice.
+     *
+     * @param array<string, mixed> $options
+     */
+    public function cancelBilling(array $options = []): \Omnipay\Common\Message\RequestInterface
+    {
+        return $this->createRequest(CancelBillingRequest::class, $options);
     }
 
     public function completePurchase(array $options = []): \Omnipay\Common\Message\RequestInterface

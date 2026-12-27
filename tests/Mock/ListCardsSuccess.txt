@@ -1,0 +1,4 @@
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"status":"success","cards":[{"alias_token":"fresh_token_1","card_masked_number":"541863******0014","card_brand":"MasterCard","card_type":"credit","card_id":1,"expiration_date":"08/21"},{"alias_token":"fresh_token_2","card_masked_number":"411111******1111","card_brand":"Visa","card_type":"debit","card_id":2,"expiration_date":"12/28"}]}

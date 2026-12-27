@@ -2,6 +2,7 @@
 
 namespace Omnipay\Bancard\Tests\Message;
 
+use Omnipay\Bancard\CheckoutForm;
 use Omnipay\Bancard\Message\ChargeRequest;
 use Omnipay\Bancard\Message\ChargeResponse;
 use Omnipay\Bancard\Tests\TestCase;
@@ -52,7 +53,8 @@ class ChargeRequestTest extends TestCase
 
         $this->assertInstanceOf(ChargeResponse::class, $response);
         $this->assertTrue($response->isSuccessful());
-        $this->assertSame('S', $response->getTransactionReference());
+        $this->assertFalse($response->isRedirect());
+        $this->assertSame('789012', $response->getTransactionReference());
         $this->assertSame('99001', $response->getTransactionId());
         $this->assertSame('123456', $response->getAuthorizationNumber());
         $this->assertSame('789012', $response->getTicketNumber());
@@ -83,6 +85,88 @@ class ChargeRequestTest extends TestCase
 
         $this->assertFalse($response->isSuccessful());
         $this->assertNull($response->getResponseCode());
+        $this->assertTrue($response->isRedirect());
+        $this->assertSame('3ds_proc_001', $response->getProcessId());
+        $this->assertSame(CheckoutForm::ThreeDs, $response->getCheckoutForm());
+        $this->assertSame(
+            'https://vpos.infonet.com.py:8888/checkout/charge_3ds/new?process_id=3ds_proc_001',
+            $response->getRedirectUrl()
+        );
+        $this->assertStringContainsString(
+            'Bancard.Charge3DS.createForm("bancard-checkout", "3ds_proc_001", {});',
+            $response->getRedirectResponse()->getContent()
+        );
+    }
+
+    /**
+     * A declined charge has a result, so there is nothing left to authenticate.
+     */
+    public function testDeclinedChargeIsNotRedirect(): void
+    {
+        $response = new ChargeResponse($this->request, [
+            'status' => 'success',
+            'confirmation' => ['response_code' => '51', 'process_id' => '3ds_proc_001'],
+        ]);
+
+        $this->assertFalse($response->isSuccessful());
+        $this->assertFalse($response->isRedirect());
+        $this->assertNull($response->getRedirectUrl());
+    }
+
+    /**
+     * Charges ask for the 3DS process ID and use a single installment by default.
+     */
+    public function testDefaultOperationFields(): void
+    {
+        $operation = $this->request->getData()['operation'];
+
+        $this->assertSame(1, $operation['number_of_payments']);
+        $this->assertSame(['confirmation.process_id'], $operation['extra_response_attributes']);
+        $this->assertSame('Stored card charge', $operation['additional_data']);
+
+        foreach (['return_url', 'iva_amount', 'preauthorization', 'billing'] as $field) {
+            $this->assertArrayNotHasKey($field, $operation);
+        }
+    }
+
+    /**
+     * Optional parameters are sent in Bancard's format.
+     */
+    public function testOptionalOperationFields(): void
+    {
+        $this->request->setNumberOfPayments(3);
+        $this->request->setReturnUrl('https://example.com/return');
+        $this->request->setIvaAmount('4545.5');
+        $this->request->setPreauthorization(true);
+        $this->request->setAdditionalData('');
+        $this->request->setBilling(['client_ruc' => '123456-7']);
+        $this->request->setExtraResponseAttributes(['confirmation.extra_attributes', 'confirmation.process_id']);
+
+        $operation = $this->request->getData()['operation'];
+
+        $this->assertSame(3, $operation['number_of_payments']);
+        $this->assertSame('https://example.com/return', $operation['return_url']);
+        $this->assertSame('4545.50', $operation['iva_amount']);
+        $this->assertSame('S', $operation['preauthorization']);
+        $this->assertSame('', $operation['additional_data']);
+        $this->assertSame(['client_ruc' => '123456-7'], $operation['billing']);
+        $this->assertSame(
+            ['confirmation.process_id', 'confirmation.extra_attributes'],
+            $operation['extra_response_attributes']
+        );
+    }
+
+    /**
+     * A charge has at least one installment.
+     */
+    public function testNumberOfPaymentsMustBePositive(): void
+    {
+        $this->request->setNumberOfPayments(0);
+
+        $this->expectException(InvalidRequestException::class);
+        $this->expectExceptionMessage('The numberOfPayments parameter must be at least 1');
+
+        $this->request->getData();
     }
 
     /**
