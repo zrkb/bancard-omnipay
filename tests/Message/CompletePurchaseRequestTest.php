@@ -5,6 +5,7 @@ namespace Omnipay\Bancard\Tests\Message;
 use Omnipay\Bancard\Message\CompletePurchaseRequest;
 use Omnipay\Bancard\Message\FetchTransactionResponse;
 use Omnipay\Bancard\Tests\TestCase;
+use Omnipay\Common\Exception\InvalidResponseException;
 
 class CompletePurchaseRequestTest extends TestCase
 {
@@ -51,6 +52,32 @@ class CompletePurchaseRequestTest extends TestCase
         $this->assertSame('00', $response->getResponseCode());
         $this->assertSame('Transaccion aprobada', $response->getResponseDescription());
         $this->assertSame('150000.00', $response->getAmount());
+    }
+
+    /**
+     * A declined payment has status "success" but must not count as paid.
+     */
+    public function testSendDeclined(): void
+    {
+        $this->setMockHttpResponse('GetConfirmationDeclined.txt');
+        $response = $this->request->send();
+
+        $this->assertFalse($response->isSuccessful());
+        $this->assertSame('12', $response->getResponseCode());
+        $this->assertSame('Transaccion invalida', $response->getMessage());
+    }
+
+    /**
+     * A non-JSON body raises an Omnipay exception carrying the HTTP status.
+     */
+    public function testSendInvalidJson(): void
+    {
+        $this->setMockHttpResponse('BadGateway.txt');
+
+        $this->expectException(InvalidResponseException::class);
+        $this->expectExceptionCode(502);
+
+        $this->request->send();
     }
 
     public function testSecurityInformation(): void

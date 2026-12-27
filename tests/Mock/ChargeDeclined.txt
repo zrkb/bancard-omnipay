@@ -1,0 +1,4 @@
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"status":"success","confirmation":{"shop_process_id":99001,"response":"N","response_code":"51","response_description":"Fondos insuficientes","authorization_number":null,"ticket_number":"789013"}}

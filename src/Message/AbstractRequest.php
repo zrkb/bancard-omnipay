@@ -2,6 +2,8 @@
 
 namespace Omnipay\Bancard\Message;
 
+use Omnipay\Common\Exception\InvalidRequestException;
+use Omnipay\Common\Exception\InvalidResponseException;
 use Omnipay\Common\Message\AbstractRequest as BaseAbstractRequest;
 
 abstract class AbstractRequest extends BaseAbstractRequest
@@ -69,6 +71,57 @@ abstract class AbstractRequest extends BaseAbstractRequest
         return $this->setParameter('aliasToken', $value);
     }
 
+    /**
+     * Ensure parameters are present.
+     *
+     * An empty string counts as missing, as Bancard reports it.
+     *
+     * @param string ...$args Required parameter names
+     *
+     * @throws InvalidRequestException When a parameter is missing or empty
+     */
+    public function validate(...$args): void
+    {
+        parent::validate(...$args);
+
+        foreach ($args as $key) {
+            if ($this->getParameter($key) === '') {
+                throw new InvalidRequestException("The $key parameter is required");
+            }
+        }
+    }
+
+    /**
+     * Ensure a parameter is a non-negative integer that survives an integer cast unchanged.
+     *
+     * Values like "ORDER-1" or "00123" would be sent as a different ID than
+     * the one signed in the token.
+     *
+     * @throws InvalidRequestException When the parameter is not such an integer
+     */
+    protected function validateInteger(string $key, int $maxDigits): void
+    {
+        $value = (string) $this->getParameter($key);
+
+        if (! ctype_digit($value) || strlen($value) > $maxDigits || (string) (int) $value !== $value) {
+            throw new InvalidRequestException(
+                "The $key parameter must be an integer of at most $maxDigits digits, without leading zeros"
+            );
+        }
+    }
+
+    /**
+     * Ensure the ID sent as shop_process_id is a valid integer.
+     *
+     * @throws InvalidRequestException When it is not
+     */
+    protected function validateShopProcessId(int $maxDigits = 15): void
+    {
+        $key = $this->getParameter('shopProcessId') !== null ? 'shopProcessId' : 'transactionId';
+
+        $this->validateInteger($key, $maxDigits);
+    }
+
     protected function getBaseUrl(): string
     {
         return $this->getTestMode() ? $this->testEndpoint : $this->liveEndpoint;
@@ -91,14 +144,31 @@ abstract class AbstractRequest extends BaseAbstractRequest
         return number_format((float) $this->getAmount(), 2, '.', '');
     }
 
+    /**
+     * Send a JSON request to Bancard and decode the response.
+     *
+     * Every method sends the body, DELETE included: it holds the public key
+     * and token Bancard authenticates the request with.
+     *
+     * @param array<string, mixed> $data Request body
+     * @return array<string, mixed> Decoded response body
+     *
+     * @throws InvalidResponseException When the response body is not JSON; the code is the HTTP status
+     */
     protected function sendRequest(string $method, string $endpoint, array $data): array
     {
         $url = $this->getBaseUrl() . $endpoint;
         $headers = ['Content-Type' => 'application/json'];
-        $body = $method !== 'DELETE' ? json_encode($data) : null;
 
-        $httpResponse = $this->httpClient->request($method, $url, $headers, $body);
+        $httpResponse = $this->httpClient->request($method, $url, $headers, json_encode($data));
+        $responseData = json_decode((string) $httpResponse->getBody(), true);
 
-        return json_decode($httpResponse->getBody()->getContents(), true);
+        if (! is_array($responseData)) {
+            $status = $httpResponse->getStatusCode();
+
+            throw new InvalidResponseException("Invalid JSON response from Bancard (HTTP $status)", $status);
+        }
+
+        return $responseData;
     }
 }

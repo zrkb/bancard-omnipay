@@ -1,0 +1,4 @@
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"status":"success","confirmation":{"shop_process_id":12345,"response":"N","response_code":"12","response_description":"Transaccion invalida","amount":"150000.00"}}

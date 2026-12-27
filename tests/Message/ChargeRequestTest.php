@@ -5,6 +5,7 @@ namespace Omnipay\Bancard\Tests\Message;
 use Omnipay\Bancard\Message\ChargeRequest;
 use Omnipay\Bancard\Message\ChargeResponse;
 use Omnipay\Bancard\Tests\TestCase;
+use Omnipay\Common\Exception\InvalidRequestException;
 
 class ChargeRequestTest extends TestCase
 {
@@ -56,6 +57,60 @@ class ChargeRequestTest extends TestCase
         $this->assertSame('123456', $response->getAuthorizationNumber());
         $this->assertSame('789012', $response->getTicketNumber());
         $this->assertSame('00', $response->getResponseCode());
+    }
+
+    /**
+     * A declined charge has status "success" but must not count as paid.
+     */
+    public function testSendDeclined(): void
+    {
+        $this->setMockHttpResponse('ChargeDeclined.txt');
+        $response = $this->request->send();
+
+        $this->assertFalse($response->isSuccessful());
+        $this->assertSame('51', $response->getResponseCode());
+        $this->assertSame('51', $response->getCode());
+        $this->assertSame('Fondos insuficientes', $response->getMessage());
+    }
+
+    /**
+     * A charge waiting for 3DS authentication has no response code and must not count as paid.
+     */
+    public function testSendThreeDsRequired(): void
+    {
+        $this->setMockHttpResponse('ChargeThreeDsRequired.txt');
+        $response = $this->request->send();
+
+        $this->assertFalse($response->isSuccessful());
+        $this->assertNull($response->getResponseCode());
+    }
+
+    /**
+     * Bancard rejects charges with a missing or empty description.
+     *
+     * @dataProvider emptyDescriptionProvider
+     */
+    public function testDescriptionIsRequired(?string $description): void
+    {
+        $this->request->setDescription($description);
+
+        $this->expectException(InvalidRequestException::class);
+        $this->expectExceptionMessage('The description parameter is required');
+
+        $this->request->getData();
+    }
+
+    /**
+     * Descriptions Bancard treats as missing.
+     *
+     * @return array<string, array{string|null}>
+     */
+    public static function emptyDescriptionProvider(): array
+    {
+        return [
+            'null' => [null],
+            'empty string' => [''],
+        ];
     }
 
     public function testEndpoint(): void

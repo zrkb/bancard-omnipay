@@ -3,7 +3,7 @@
 namespace Omnipay\Bancard\Tests\Message;
 
 use Omnipay\Bancard\Message\CompleteAuthorizeRequest;
-use Omnipay\Bancard\Message\Response;
+use Omnipay\Bancard\Message\ConfirmationResponse;
 use Omnipay\Bancard\Tests\TestCase;
 
 class CompleteAuthorizeRequestTest extends TestCase
@@ -39,16 +39,30 @@ class CompleteAuthorizeRequestTest extends TestCase
 
     public function testSendSuccess(): void
     {
-        $this->setMockHttpResponse('RollbackSuccess.txt');
+        $this->setMockHttpResponse('PreauthorizationConfirmSuccess.txt');
         $response = $this->request->send();
 
-        $this->assertInstanceOf(Response::class, $response);
+        $this->assertInstanceOf(ConfirmationResponse::class, $response);
         $this->assertTrue($response->isSuccessful());
+        $this->assertSame('12345', $response->getTransactionId());
+        $this->assertSame('00', $response->getResponseCode());
+    }
+
+    /**
+     * A declined preauthorization confirm must not count as paid.
+     */
+    public function testSendDeclined(): void
+    {
+        $this->setMockHttpResponse('GetConfirmationDeclined.txt');
+        $response = $this->request->send();
+
+        $this->assertFalse($response->isSuccessful());
+        $this->assertSame('12', $response->getResponseCode());
     }
 
     public function testEndpoint(): void
     {
-        $this->setMockHttpResponse('RollbackSuccess.txt');
+        $this->setMockHttpResponse('PreauthorizationConfirmSuccess.txt');
         $this->request->send();
 
         $requests = $this->getMockedRequests();

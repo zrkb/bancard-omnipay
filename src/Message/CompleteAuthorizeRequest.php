@@ -16,9 +16,17 @@ class CompleteAuthorizeRequest extends AbstractRequest
             . 'pre-authorization-confirm';
     }
 
+    /**
+     * Validate the parameters and build the request body.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws \Omnipay\Common\Exception\InvalidRequestException
+     */
     public function getData(): array
     {
         $this->validate('transactionId');
+        $this->validateShopProcessId();
 
         return [
             'public_key' => $this->getPublicKey(),
@@ -29,10 +37,17 @@ class CompleteAuthorizeRequest extends AbstractRequest
         ];
     }
 
-    public function sendData($data): Response
+    /**
+     * Send the request and wrap the transaction result.
+     *
+     * @param array<string, mixed> $data Request body
+     *
+     * @throws \Omnipay\Common\Exception\InvalidResponseException
+     */
+    public function sendData($data): ConfirmationResponse
     {
         $responseData = $this->sendRequest('POST', $this->getEndpoint(), $data);
 
-        return new Response($this, $responseData);
+        return new ConfirmationResponse($this, $responseData);
     }
 }

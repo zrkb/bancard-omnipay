@@ -5,6 +5,7 @@ namespace Omnipay\Bancard\Tests\Message;
 use Omnipay\Bancard\Message\PurchaseRequest;
 use Omnipay\Bancard\Message\PurchaseResponse;
 use Omnipay\Bancard\Tests\TestCase;
+use Omnipay\Common\Exception\InvalidRequestException;
 
 class PurchaseRequestTest extends TestCase
 {
@@ -37,6 +38,60 @@ class PurchaseRequestTest extends TestCase
         $this->assertSame('https://example.com/cancel', $data['operation']['cancel_url']);
         $this->assertSame('Test payment', $data['operation']['description']);
         $this->assertNotEmpty($data['operation']['token']);
+    }
+
+    /**
+     * IDs that change when cast to an integer would be sent as a different payment.
+     *
+     * @dataProvider invalidTransactionIdProvider
+     */
+    public function testTransactionIdMustBeInteger(string $transactionId): void
+    {
+        $this->request->setTransactionId($transactionId);
+
+        $this->expectException(InvalidRequestException::class);
+        $this->expectExceptionMessage('The transactionId parameter must be an integer');
+
+        $this->request->getData();
+    }
+
+    /**
+     * Transaction IDs outside Bancard's "Entero (15)".
+     *
+     * @return array<string, array{string}>
+     */
+    public static function invalidTransactionIdProvider(): array
+    {
+        return [
+            'text' => ['ORDER-1'],
+            'negative' => ['-5'],
+            'decimal' => ['1.5'],
+            'leading zero' => ['00123'],
+            '16 digits' => ['1234567890123456'],
+        ];
+    }
+
+    /**
+     * An explicit shopProcessId is the ID sent, so it is the one validated.
+     */
+    public function testShopProcessIdMustBeInteger(): void
+    {
+        $this->request->setShopProcessId('ORDER-1');
+
+        $this->expectException(InvalidRequestException::class);
+        $this->expectExceptionMessage('The shopProcessId parameter must be an integer');
+
+        $this->request->getData();
+    }
+
+    /**
+     * The longest shop_process_id Bancard accepts is sent unchanged.
+     */
+    public function testTransactionIdMaxLength(): void
+    {
+        $this->request->setTransactionId('123456789012345');
+
+        $this->assertSame(123456789012345, $this->request->getData()['operation']['shop_process_id']);
     }
 
     public function testTokenGeneration(): void

@@ -5,6 +5,7 @@ namespace Omnipay\Bancard\Tests\Message;
 use Omnipay\Bancard\Message\Response;
 use Omnipay\Bancard\Message\VoidRequest;
 use Omnipay\Bancard\Tests\TestCase;
+use Omnipay\Common\Exception\InvalidRequestException;
 
 class VoidRequestTest extends TestCase
 {
@@ -27,6 +28,19 @@ class VoidRequestTest extends TestCase
         $this->assertSame('test_public_key', $data['public_key']);
         $this->assertSame(12345, $data['operation']['shop_process_id']);
         $this->assertNotEmpty($data['operation']['token']);
+    }
+
+    /**
+     * A non-integer transaction ID would be sent as 0 and target the wrong payment.
+     */
+    public function testTransactionIdMustBeInteger(): void
+    {
+        $this->request->setTransactionId('ORDER-1');
+
+        $this->expectException(InvalidRequestException::class);
+        $this->expectExceptionMessage('The transactionId parameter must be an integer');
+
+        $this->request->getData();
     }
 
     public function testTokenGeneration(): void

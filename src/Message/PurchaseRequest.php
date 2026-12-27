@@ -17,9 +17,17 @@ class PurchaseRequest extends AbstractRequest
             . $this->getCurrency();
     }
 
+    /**
+     * Validate the parameters and build the request body.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws \Omnipay\Common\Exception\InvalidRequestException
+     */
     public function getData(): array
     {
         $this->validate('amount', 'currency', 'transactionId', 'returnUrl');
+        $this->validateShopProcessId();
 
         return [
             'public_key' => $this->getPublicKey(),

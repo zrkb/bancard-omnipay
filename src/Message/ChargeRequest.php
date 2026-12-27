@@ -19,9 +19,19 @@ class ChargeRequest extends AbstractRequest
             . $this->getAliasToken();
     }
 
+    /**
+     * Validate the parameters and build the request body.
+     *
+     * Bancard rejects charges without a description, although its spec does not list it.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws \Omnipay\Common\Exception\InvalidRequestException
+     */
     public function getData(): array
     {
-        $this->validate('amount', 'currency', 'transactionId', 'aliasToken');
+        $this->validate('amount', 'currency', 'transactionId', 'aliasToken', 'description');
+        $this->validateShopProcessId();
 
         return [
             'public_key' => $this->getPublicKey(),
@@ -30,8 +40,8 @@ class ChargeRequest extends AbstractRequest
                 'shop_process_id' => (int) $this->getShopProcessId(),
                 'amount' => $this->formatAmount(),
                 'currency' => $this->getCurrency(),
-                'additional_data' => $this->getDescription() ?? '',
-                'description' => $this->getDescription() ?? '',
+                'additional_data' => $this->getDescription(),
+                'description' => $this->getDescription(),
                 'alias_token' => $this->getAliasToken(),
             ],
         ];

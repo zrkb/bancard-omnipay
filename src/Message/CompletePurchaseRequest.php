@@ -16,9 +16,17 @@ class CompletePurchaseRequest extends AbstractRequest
             . 'get_confirmation';
     }
 
+    /**
+     * Validate the parameters and build the request body.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws \Omnipay\Common\Exception\InvalidRequestException
+     */
     public function getData(): array
     {
         $this->validate('transactionId');
+        $this->validateShopProcessId();
 
         return [
             'public_key' => $this->getPublicKey(),

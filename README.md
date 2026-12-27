@@ -84,8 +84,11 @@ $response = $gateway->purchase([
     'currency' => 'PYG',
     'transactionId' => '99001',
     'cardReference' => 'the_alias_token',
+    'description' => 'Recurring charge',
 ])->send();
 ```
+
+`description` is required: Bancard rejects charges without it.
 
 ### Complete Purchase (Confirmation)
 
@@ -103,8 +106,12 @@ if ($response->isSuccessful()) {
     $amount = $response->getAmount();
     $security = $response->getSecurityInformation();
     // ['card_country' => 'PY', 'card_brand' => 'visa', 'risk_index' => 0]
+} else {
+    echo $response->getMessage(); // Why the payment was not approved
 }
 ```
+
+For charges, confirmations and preauthorization confirms, `isSuccessful()` is `true` only when the transaction was approved (response code `00`).
 
 ### Fetch Transaction
 
@@ -141,7 +148,9 @@ Registers a new card via Bancard's redirect flow. The customer is redirected to 
 ```php
 $response = $gateway->createCard([
     'cardId' => '1',
-    'userId' => 'user_abc',
+    'userId' => '1001',
+    'userCellPhone' => '0981000000',
+    'userMail' => 'customer@example.com',
     'returnUrl' => 'https://example.com/cards/return',
 ])->send();
 
@@ -157,7 +166,7 @@ Removes a registered card:
 
 ```php
 $response = $gateway->deleteCard([
-    'userId' => 'user_abc',
+    'userId' => '1001',
     'aliasToken' => 'the_alias_token',
 ])->send();
 
@@ -194,6 +203,15 @@ if ($response->isSuccessful()) {
 | `createCard()` | Cards New | `POST /vpos/api/0.3/cards/new` |
 | `deleteCard()` | Delete Card | `DELETE /vpos/api/0.3/users/{user_id}/cards` |
 | `completeAuthorize()` | Preauthorization Confirm | `POST /vpos/api/0.3/preauthorizations/confirm` |
+
+### Errors
+
+Requests are validated before they are sent. These throw `Omnipay\Common\Exception\InvalidRequestException`:
+
+- A required parameter that is missing or an empty string.
+- A `transactionId` (max 15 digits), `cardId` or `userId` (max 19 digits) that is not an integer, or has leading zeros. Bancard only accepts integer IDs.
+
+A response that is not JSON, such as a gateway error page, throws `Omnipay\Common\Exception\InvalidResponseException` with the HTTP status as its code.
 
 ### Token Generation
 

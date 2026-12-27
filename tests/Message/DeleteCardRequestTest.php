@@ -5,6 +5,7 @@ namespace Omnipay\Bancard\Tests\Message;
 use Omnipay\Bancard\Message\DeleteCardRequest;
 use Omnipay\Bancard\Message\Response;
 use Omnipay\Bancard\Tests\TestCase;
+use Omnipay\Common\Exception\InvalidRequestException;
 
 class DeleteCardRequestTest extends TestCase
 {
@@ -16,7 +17,7 @@ class DeleteCardRequestTest extends TestCase
 
         $this->request = new DeleteCardRequest($this->getHttpClient(), $this->getHttpRequest());
         $this->request->initialize(array_merge($this->getDefaultOptions(), [
-            'userId' => 'user_abc',
+            'userId' => '1001',
             'aliasToken' => 'alias_token_xyz',
         ]));
     }
@@ -33,7 +34,7 @@ class DeleteCardRequestTest extends TestCase
     public function testTokenGeneration(): void
     {
         $data = $this->request->getData();
-        $expected = md5('test_private_key' . 'delete_card' . 'user_abc' . 'alias_token_xyz');
+        $expected = md5('test_private_key' . 'delete_card' . '1001' . 'alias_token_xyz');
 
         $this->assertSame($expected, $data['operation']['token']);
     }
@@ -55,6 +56,44 @@ class DeleteCardRequestTest extends TestCase
 
         $requests = $this->getMockedRequests();
         $this->assertSame('DELETE', $requests[0]->getMethod());
-        $this->assertStringEndsWith('/vpos/api/0.3/users/user_abc/cards', (string) $requests[0]->getUri());
+        $this->assertStringEndsWith('/vpos/api/0.3/users/1001/cards', (string) $requests[0]->getUri());
+    }
+
+    /**
+     * The DELETE request carries the public key and token Bancard authenticates it with.
+     */
+    public function testSendsBody(): void
+    {
+        $this->setMockHttpResponse('DeleteCardSuccess.txt');
+        $this->request->send();
+
+        $body = json_decode((string) $this->getMockedRequests()[0]->getBody(), true);
+
+        $this->assertSame($this->request->getData(), $body);
+    }
+
+    /**
+     * A user ID cannot alter the request path.
+     */
+    public function testUserIdMustBeInteger(): void
+    {
+        $this->request->setUserId('../9');
+
+        $this->expectException(InvalidRequestException::class);
+        $this->expectExceptionMessage('The userId parameter must be an integer');
+
+        $this->request->getData();
+    }
+
+    /**
+     * The user ID is URL-encoded even when sendData() is called without getData().
+     */
+    public function testUserIdIsEncodedInEndpoint(): void
+    {
+        $this->setMockHttpResponse('DeleteCardSuccess.txt');
+        $this->request->setUserId('1/2?x');
+        $this->request->sendData([]);
+
+        $this->assertStringEndsWith('/users/1%2F2%3Fx/cards', (string) $this->getMockedRequests()[0]->getUri());
     }
 }

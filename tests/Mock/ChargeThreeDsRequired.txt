@@ -1,0 +1,4 @@
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"status":"success","confirmation":{"process_id":"3ds_proc_001","shop_process_id":null,"response":null,"response_code":null,"response_description":null,"authorization_number":null,"ticket_number":null}}
