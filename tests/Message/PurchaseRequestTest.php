@@ -12,6 +12,9 @@ class PurchaseRequestTest extends TestCase
 {
     protected PurchaseRequest $request;
 
+    /**
+     * Create a request with valid parameters.
+     */
     protected function setUp(): void
     {
         parent::setUp();
@@ -27,6 +30,9 @@ class PurchaseRequestTest extends TestCase
         ]));
     }
 
+    /**
+     * The body holds the public key and the signed operation.
+     */
     public function testGetData(): void
     {
         $data = $this->request->getData();
@@ -95,6 +101,9 @@ class PurchaseRequestTest extends TestCase
         $this->assertSame(123456789012345, $this->request->getData()['operation']['shop_process_id']);
     }
 
+    /**
+     * The token signs the fields Bancard requires for this operation.
+     */
     public function testTokenGeneration(): void
     {
         $data = $this->request->getData();
@@ -103,6 +112,9 @@ class PurchaseRequestTest extends TestCase
         $this->assertSame($expected, $data['operation']['token']);
     }
 
+    /**
+     * A payment is pending until the customer completes it.
+     */
     public function testSendSuccess(): void
     {
         $this->setMockHttpResponse('SingleBuySuccess.txt');
@@ -248,6 +260,9 @@ class PurchaseRequestTest extends TestCase
         ];
     }
 
+    /**
+     * Test mode redirects to staging.
+     */
     public function testSendSuccessRedirectUrlTestMode(): void
     {
         $this->setMockHttpResponse('SingleBuySuccess.txt');
@@ -256,6 +271,9 @@ class PurchaseRequestTest extends TestCase
         $this->assertStringContainsString(':8888', $response->getRedirectUrl());
     }
 
+    /**
+     * A rejected request has no redirect and holds the reason.
+     */
     public function testSendFailure(): void
     {
         $this->setMockHttpResponse('SingleBuyFailure.txt');
@@ -268,6 +286,9 @@ class PurchaseRequestTest extends TestCase
         $this->assertSame('InvalidOperationError', $response->getCode());
     }
 
+    /**
+     * The request is a POST to the operation's endpoint.
+     */
     public function testEndpoint(): void
     {
         $this->setMockHttpResponse('SingleBuySuccess.txt');

@@ -6,6 +6,11 @@ use Omnipay\Tests\TestCase as OmnipayTestCase;
 
 abstract class TestCase extends OmnipayTestCase
 {
+    /**
+     * Get the credentials and environment shared by all tests.
+     *
+     * @return array<string, mixed>
+     */
     protected function getDefaultOptions(): array
     {
         return [

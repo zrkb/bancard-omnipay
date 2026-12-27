@@ -12,6 +12,9 @@ class DeleteCardRequest extends AbstractRequest
         return '/vpos/api/0.3/users/' . rawurlencode((string) $this->getUserId()) . '/cards';
     }
 
+    /**
+     * Get the string whose MD5 hash signs the request.
+     */
     protected function getTokenData(): string
     {
         return $this->getPrivateKey()
@@ -41,6 +44,13 @@ class DeleteCardRequest extends AbstractRequest
         ];
     }
 
+    /**
+     * Send the request and wrap the result.
+     *
+     * @param array<string, mixed> $data Request body
+     *
+     * @throws \Omnipay\Common\Exception\InvalidResponseException
+     */
     public function sendData($data): Response
     {
         $responseData = $this->sendRequest('DELETE', $this->getEndpoint(), $data);

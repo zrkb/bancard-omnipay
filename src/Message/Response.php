@@ -22,6 +22,9 @@ class Response extends AbstractResponse
         return ($this->data['status'] ?? null) === 'success';
     }
 
+    /**
+     * Get the description of Bancard's first message.
+     */
     public function getMessage(): ?string
     {
         if (isset($this->data['messages'])) {
@@ -38,6 +41,9 @@ class Response extends AbstractResponse
         return null;
     }
 
+    /**
+     * Get the key of Bancard's first message (e.g. "InvalidOperationError").
+     */
     public function getCode(): ?string
     {
         if (isset($this->data['messages'][0]['key'])) {
@@ -47,6 +53,9 @@ class Response extends AbstractResponse
         return null;
     }
 
+    /**
+     * Get the process ID that identifies the form to complete.
+     */
     public function getProcessId(): ?string
     {
         return $this->data['process_id'] ?? null;

@@ -4,11 +4,17 @@ namespace Omnipay\Bancard\Message;
 
 class CompleteAuthorizeRequest extends AbstractRequest
 {
+    /**
+     * Get the endpoint path.
+     */
     protected function getEndpoint(): string
     {
         return '/vpos/api/0.3/preauthorizations/confirm';
     }
 
+    /**
+     * Get the string whose MD5 hash signs the request.
+     */
     protected function getTokenData(): string
     {
         return $this->getPrivateKey()

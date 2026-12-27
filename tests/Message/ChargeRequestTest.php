@@ -12,6 +12,9 @@ class ChargeRequestTest extends TestCase
 {
     protected ChargeRequest $request;
 
+    /**
+     * Create a request with valid parameters.
+     */
     protected function setUp(): void
     {
         parent::setUp();
@@ -26,6 +29,9 @@ class ChargeRequestTest extends TestCase
         ]));
     }
 
+    /**
+     * The body holds the public key and the signed operation.
+     */
     public function testGetData(): void
     {
         $data = $this->request->getData();
@@ -38,6 +44,9 @@ class ChargeRequestTest extends TestCase
         $this->assertNotEmpty($data['operation']['token']);
     }
 
+    /**
+     * The token signs the fields Bancard requires for this operation.
+     */
     public function testTokenGeneration(): void
     {
         $data = $this->request->getData();
@@ -46,6 +55,9 @@ class ChargeRequestTest extends TestCase
         $this->assertSame($expected, $data['operation']['token']);
     }
 
+    /**
+     * An approved charge is successful and exposes the transaction.
+     */
     public function testSendSuccess(): void
     {
         $this->setMockHttpResponse('ChargeSuccess.txt');
@@ -197,6 +209,9 @@ class ChargeRequestTest extends TestCase
         ];
     }
 
+    /**
+     * The request is a POST to the operation's endpoint.
+     */
     public function testEndpoint(): void
     {
         $this->setMockHttpResponse('ChargeSuccess.txt');

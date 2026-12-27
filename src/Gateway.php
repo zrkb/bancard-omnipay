@@ -20,11 +20,19 @@ use Omnipay\Common\Message\NotificationInterface;
 
 class Gateway extends AbstractGateway
 {
+    /**
+     * Get the gateway name.
+     */
     public function getName(): string
     {
         return 'Bancard';
     }
 
+    /**
+     * Get the parameters and their default values.
+     *
+     * @return array<string, mixed>
+     */
     public function getDefaultParameters(): array
     {
         return [
@@ -35,21 +43,33 @@ class Gateway extends AbstractGateway
         ];
     }
 
+    /**
+     * Get the commerce's public key.
+     */
     public function getPublicKey(): ?string
     {
         return $this->getParameter('publicKey');
     }
 
+    /**
+     * Set the commerce's public key.
+     */
     public function setPublicKey(string $value): self
     {
         return $this->setParameter('publicKey', $value);
     }
 
+    /**
+     * Get the commerce's private key.
+     */
     public function getPrivateKey(): ?string
     {
         return $this->getParameter('privateKey');
     }
 
+    /**
+     * Set the commerce's private key, used to sign requests and verify notifications.
+     */
     public function setPrivateKey(string $value): self
     {
         return $this->setParameter('privateKey', $value);
@@ -145,31 +165,61 @@ class Gateway extends AbstractGateway
         return $this->createRequest(CancelBillingRequest::class, $options);
     }
 
+    /**
+     * Get the result of a payment after the customer returns from Bancard.
+     *
+     * @param array<string, mixed> $options
+     */
     public function completePurchase(array $options = []): \Omnipay\Common\Message\RequestInterface
     {
         return $this->createRequest(CompletePurchaseRequest::class, $options);
     }
 
+    /**
+     * Get the result of a payment at any time.
+     *
+     * @param array<string, mixed> $options
+     */
     public function fetchTransaction(array $options = []): \Omnipay\Common\Message\RequestInterface
     {
         return $this->createRequest(FetchTransactionRequest::class, $options);
     }
 
+    /**
+     * Roll back a payment.
+     *
+     * @param array<string, mixed> $options
+     */
     public function void(array $options = []): \Omnipay\Common\Message\RequestInterface
     {
         return $this->createRequest(VoidRequest::class, $options);
     }
 
+    /**
+     * Register a card, which the customer enters in Bancard's card form.
+     *
+     * @param array<string, mixed> $options
+     */
     public function createCard(array $options = []): \Omnipay\Common\Message\RequestInterface
     {
         return $this->createRequest(CreateCardRequest::class, $options);
     }
 
+    /**
+     * Delete a registered card.
+     *
+     * @param array<string, mixed> $options
+     */
     public function deleteCard(array $options = []): \Omnipay\Common\Message\RequestInterface
     {
         return $this->createRequest(DeleteCardRequest::class, $options);
     }
 
+    /**
+     * Take the funds reserved by authorize().
+     *
+     * @param array<string, mixed> $options
+     */
     public function completeAuthorize(array $options = []): \Omnipay\Common\Message\RequestInterface
     {
         return $this->createRequest(CompleteAuthorizeRequest::class, $options);

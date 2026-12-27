@@ -23,6 +23,9 @@ class GatewayTest extends TestCase
 {
     protected Gateway $gateway;
 
+    /**
+     * Create a gateway with test credentials.
+     */
     protected function setUp(): void
     {
         parent::setUp();
@@ -31,11 +34,17 @@ class GatewayTest extends TestCase
         $this->gateway->initialize($this->getDefaultOptions());
     }
 
+    /**
+     * The gateway is named after Bancard.
+     */
     public function testGatewayName(): void
     {
         $this->assertSame('Bancard', $this->gateway->getName());
     }
 
+    /**
+     * Parameters are initialized, with PYG as the default currency.
+     */
     public function testDefaultParameters(): void
     {
         $this->assertSame('PYG', $this->gateway->getCurrency());
@@ -44,6 +53,9 @@ class GatewayTest extends TestCase
         $this->assertSame('test_private_key', $this->gateway->getPrivateKey());
     }
 
+    /**
+     * Without a stored card, the customer pays in a form.
+     */
     public function testPurchaseReturnsCorrectRequestClass(): void
     {
         $request = $this->gateway->purchase([
@@ -56,6 +68,9 @@ class GatewayTest extends TestCase
         $this->assertInstanceOf(PurchaseRequest::class, $request);
     }
 
+    /**
+     * An alias token charges the stored card.
+     */
     public function testPurchaseWithAliasTokenReturnsChargeRequest(): void
     {
         $request = $this->gateway->purchase([
@@ -68,6 +83,9 @@ class GatewayTest extends TestCase
         $this->assertInstanceOf(ChargeRequest::class, $request);
     }
 
+    /**
+     * Omnipay's cardReference charges the stored card too.
+     */
     public function testPurchaseWithCardReferenceReturnsChargeRequest(): void
     {
         $request = $this->gateway->purchase([
@@ -184,6 +202,9 @@ class GatewayTest extends TestCase
         $gateway->acceptNotification()->getTransactionStatus();
     }
 
+    /**
+     * completePurchase() creates a confirmation request.
+     */
     public function testCompletePurchase(): void
     {
         $request = $this->gateway->completePurchase([
@@ -193,6 +214,9 @@ class GatewayTest extends TestCase
         $this->assertInstanceOf(CompletePurchaseRequest::class, $request);
     }
 
+    /**
+     * fetchTransaction() creates a transaction request.
+     */
     public function testFetchTransaction(): void
     {
         $request = $this->gateway->fetchTransaction([
@@ -202,6 +226,9 @@ class GatewayTest extends TestCase
         $this->assertInstanceOf(FetchTransactionRequest::class, $request);
     }
 
+    /**
+     * void() creates a rollback request.
+     */
     public function testVoid(): void
     {
         $request = $this->gateway->void([
@@ -211,6 +238,9 @@ class GatewayTest extends TestCase
         $this->assertInstanceOf(VoidRequest::class, $request);
     }
 
+    /**
+     * createCard() creates a card registration request.
+     */
     public function testCreateCard(): void
     {
         $request = $this->gateway->createCard([
@@ -221,6 +251,9 @@ class GatewayTest extends TestCase
         $this->assertInstanceOf(CreateCardRequest::class, $request);
     }
 
+    /**
+     * deleteCard() creates a card deletion request.
+     */
     public function testDeleteCard(): void
     {
         $request = $this->gateway->deleteCard([
@@ -231,6 +264,9 @@ class GatewayTest extends TestCase
         $this->assertInstanceOf(DeleteCardRequest::class, $request);
     }
 
+    /**
+     * completeAuthorize() creates a preauthorization confirm request.
+     */
     public function testCompleteAuthorize(): void
     {
         $request = $this->gateway->completeAuthorize([

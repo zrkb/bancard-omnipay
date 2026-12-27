@@ -11,6 +11,9 @@ class VoidRequestTest extends TestCase
 {
     protected VoidRequest $request;
 
+    /**
+     * Create a request with valid parameters.
+     */
     protected function setUp(): void
     {
         parent::setUp();
@@ -21,6 +24,9 @@ class VoidRequestTest extends TestCase
         ]));
     }
 
+    /**
+     * The body holds the public key and the signed operation.
+     */
     public function testGetData(): void
     {
         $data = $this->request->getData();
@@ -43,6 +49,9 @@ class VoidRequestTest extends TestCase
         $this->request->getData();
     }
 
+    /**
+     * The token signs the fields Bancard requires for this operation.
+     */
     public function testTokenGeneration(): void
     {
         $data = $this->request->getData();
@@ -51,6 +60,9 @@ class VoidRequestTest extends TestCase
         $this->assertSame($expected, $data['operation']['token']);
     }
 
+    /**
+     * An accepted rollback is successful.
+     */
     public function testSendSuccess(): void
     {
         $this->setMockHttpResponse('RollbackSuccess.txt');
@@ -61,6 +73,9 @@ class VoidRequestTest extends TestCase
         $this->assertSame('Rollback successful', $response->getMessage());
     }
 
+    /**
+     * The request is a POST to the operation's endpoint.
+     */
     public function testEndpoint(): void
     {
         $this->setMockHttpResponse('RollbackSuccess.txt');

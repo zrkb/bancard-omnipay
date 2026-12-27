@@ -11,6 +11,9 @@ class CompletePurchaseRequestTest extends TestCase
 {
     protected CompletePurchaseRequest $request;
 
+    /**
+     * Create a request with valid parameters.
+     */
     protected function setUp(): void
     {
         parent::setUp();
@@ -21,6 +24,9 @@ class CompletePurchaseRequestTest extends TestCase
         ]));
     }
 
+    /**
+     * The body holds the public key and the signed operation.
+     */
     public function testGetData(): void
     {
         $data = $this->request->getData();
@@ -30,6 +36,9 @@ class CompletePurchaseRequestTest extends TestCase
         $this->assertNotEmpty($data['operation']['token']);
     }
 
+    /**
+     * The token signs the fields Bancard requires for this operation.
+     */
     public function testTokenGeneration(): void
     {
         $data = $this->request->getData();
@@ -38,6 +47,9 @@ class CompletePurchaseRequestTest extends TestCase
         $this->assertSame($expected, $data['operation']['token']);
     }
 
+    /**
+     * An approved payment is successful and exposes the transaction.
+     */
     public function testSendSuccess(): void
     {
         $this->setMockHttpResponse('GetConfirmationSuccess.txt');
@@ -116,6 +128,9 @@ class CompletePurchaseRequestTest extends TestCase
         $this->request->send();
     }
 
+    /**
+     * The card's security information is exposed.
+     */
     public function testSecurityInformation(): void
     {
         $this->setMockHttpResponse('GetConfirmationSuccess.txt');
@@ -127,6 +142,9 @@ class CompletePurchaseRequestTest extends TestCase
         $this->assertSame('visa', $security['card_brand']);
     }
 
+    /**
+     * The request is a POST to the operation's endpoint.
+     */
     public function testEndpoint(): void
     {
         $this->setMockHttpResponse('GetConfirmationSuccess.txt');

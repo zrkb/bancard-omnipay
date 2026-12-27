@@ -11,6 +11,9 @@ class DeleteCardRequestTest extends TestCase
 {
     protected DeleteCardRequest $request;
 
+    /**
+     * Create a request with valid parameters.
+     */
     protected function setUp(): void
     {
         parent::setUp();
@@ -22,6 +25,9 @@ class DeleteCardRequestTest extends TestCase
         ]));
     }
 
+    /**
+     * The body holds the public key and the signed operation.
+     */
     public function testGetData(): void
     {
         $data = $this->request->getData();
@@ -31,6 +37,9 @@ class DeleteCardRequestTest extends TestCase
         $this->assertNotEmpty($data['operation']['token']);
     }
 
+    /**
+     * The token signs the fields Bancard requires for this operation.
+     */
     public function testTokenGeneration(): void
     {
         $data = $this->request->getData();
@@ -39,6 +48,9 @@ class DeleteCardRequestTest extends TestCase
         $this->assertSame($expected, $data['operation']['token']);
     }
 
+    /**
+     * A deleted card is reported as successful.
+     */
     public function testSendSuccess(): void
     {
         $this->setMockHttpResponse('DeleteCardSuccess.txt');
@@ -49,6 +61,9 @@ class DeleteCardRequestTest extends TestCase
         $this->assertSame('Card deleted successfully', $response->getMessage());
     }
 
+    /**
+     * The request is a DELETE to the operation's endpoint.
+     */
     public function testEndpoint(): void
     {
         $this->setMockHttpResponse('DeleteCardSuccess.txt');

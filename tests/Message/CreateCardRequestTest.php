@@ -13,6 +13,9 @@ class CreateCardRequestTest extends TestCase
 {
     protected CreateCardRequest $request;
 
+    /**
+     * Create a request with valid parameters.
+     */
     protected function setUp(): void
     {
         parent::setUp();
@@ -27,6 +30,9 @@ class CreateCardRequestTest extends TestCase
         ]));
     }
 
+    /**
+     * The body holds the public key and the signed operation.
+     */
     public function testGetData(): void
     {
         $data = $this->request->getData();
@@ -71,6 +77,9 @@ class CreateCardRequestTest extends TestCase
         ];
     }
 
+    /**
+     * The token signs the fields Bancard requires for this operation.
+     */
     public function testTokenGeneration(): void
     {
         $data = $this->request->getData();
@@ -79,6 +88,9 @@ class CreateCardRequestTest extends TestCase
         $this->assertSame($expected, $data['operation']['token']);
     }
 
+    /**
+     * A registration is pending until the customer completes the form.
+     */
     public function testSendSuccess(): void
     {
         $this->setMockHttpResponse('CardsNewSuccess.txt');
@@ -160,6 +172,9 @@ class CreateCardRequestTest extends TestCase
         $this->assertSame(['client_ruc' => '123456-7'], $this->request->getData()['operation']['billing']);
     }
 
+    /**
+     * The request is a POST to the operation's endpoint.
+     */
     public function testEndpoint(): void
     {
         $this->setMockHttpResponse('CardsNewSuccess.txt');
